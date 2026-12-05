@@ -32,7 +32,6 @@ public final class MainViewModel: BaseViewModel {
     private let lateProvider = MoyaProvider<LateService>()
     private let outingProvider = MoyaProvider<OutingServices>()
     private let profileProvider = MoyaProvider<ProfileServices>()
-    private let providerMember = MoyaProvider<MemberServices>()
     
     var lateList: [LatecomerResponse] = []
     var lateListDatas: [LatecomerData] = []

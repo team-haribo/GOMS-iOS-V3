@@ -13,13 +13,6 @@ import Combine
 import UIKit
 import Kingfisher
 
-public struct MyRoleResponse: Decodable {
-    public let memberId: Int
-    public let email: String
-    public let name: String
-    public let role: String
-}
-
 struct ProfileImageResponse: Decodable {
     let imageUrl: String
 }
