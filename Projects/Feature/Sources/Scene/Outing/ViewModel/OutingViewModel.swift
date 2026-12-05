@@ -33,12 +33,10 @@ public final class OutingViewModel: BaseViewModel {
         outingProvider.request(.outingList(authorization: accessToken)) { response in
             switch response {
             case .success(let result):
-                let responseData = result.data
-                let statusCode = result.statusCode
-                switch statusCode {
+                switch result.statusCode {
                 case 200:
                     do {
-                        let decoded = try JSONDecoder().decode(OutingListModel.self, from: responseData)
+                        let decoded = try JSONDecoder().decode(OutingListModel.self, from: result.data)
                         self.outingList = decoded.students
                         self.outingListDatas = self.outingList.map {
                             OutingListData(
@@ -50,73 +48,73 @@ public final class OutingViewModel: BaseViewModel {
                                 outingTime: $0.outingAt
                             )
                         }
-                        completion()
-                    } catch(let err) {
-                        print(String(describing: err))
+                    } catch {
+                        print(String(describing: error))
                     }
-                case 401:
-                    if isRetry {
-                        print("재시도 실패 (getOutingList)")
-                        return
-                    }
+                case 401 where !isRetry:
                     self.gomsRefreshToken.tokenReissuance() { success in
-                        if success {
-                            self.getOutingList(isRetry: true, completion: completion)
+                        guard success else {
+                            DispatchQueue.main.async { completion() }
+                            return
                         }
+                        self.getOutingList(isRetry: true, completion: completion)
                     }
+                    return
                 case 404:
-                    print("외출한 사람이 없을 경우")
+                    // 외출한 사람이 없는 경우
+                    self.outingList = []
+                    self.outingListDatas = []
                 default:
                     print(result)
                 }
             case .failure(let err):
                 print(err.localizedDescription)
             }
+            DispatchQueue.main.async { completion() }
         }
     }
-    
+
     func searchStudent(searchString: String, isRetry: Bool = false, completion: @escaping () -> Void) {
         outingProvider.request(.outingSearch(name: searchString, authorization: accessToken)) { response in
             switch response {
             case .success(let result):
-                let responseData = result.data
-                do {
-                    let decoded = try JSONDecoder().decode(OutingSearchModel.self, from: responseData)
-                    self.outingSearchList = decoded.students
-                    self.outingSearchListDatas = self.outingSearchList.map {
-                        OutingListData(
-                            id: $0.memberId,
-                            profileImageURL: $0.profileImageUrl,
-                            name: $0.name,
-                            grade: $0.grade,
-                            department: $0.department,
-                            outingTime: $0.outingAt
-                        )
-                    }
-                    completion()
-                } catch(let err) {
-                    print(String(describing: err))
-                }
-                let statusCode = result.statusCode
-                switch statusCode {
+                switch result.statusCode {
                 case 200:
-                    print("success")
-                case 401:
-                    if isRetry {
-                        print("재시도 실패 (searchStudent)")
-                        return
-                    }
-                    self.gomsRefreshToken.tokenReissuance() { success in
-                        if success {
-                            self.searchStudent(searchString: searchString, isRetry: true, completion: completion)
+                    do {
+                        let decoded = try JSONDecoder().decode(OutingSearchModel.self, from: result.data)
+                        self.outingSearchList = decoded.students
+                        self.outingSearchListDatas = self.outingSearchList.map {
+                            OutingListData(
+                                id: $0.memberId,
+                                profileImageURL: $0.profileImageUrl,
+                                name: $0.name,
+                                grade: $0.grade,
+                                department: $0.department,
+                                outingTime: $0.outingAt
+                            )
                         }
+                    } catch {
+                        print(String(describing: error))
                     }
+                case 401 where !isRetry:
+                    self.gomsRefreshToken.tokenReissuance() { success in
+                        guard success else {
+                            DispatchQueue.main.async { completion() }
+                            return
+                        }
+                        self.searchStudent(searchString: searchString, isRetry: true, completion: completion)
+                    }
+                    return
+                case 404:
+                    self.outingSearchList = []
+                    self.outingSearchListDatas = []
                 default:
                     print(result)
                 }
             case .failure(let err):
                 print(err.localizedDescription)
             }
+            DispatchQueue.main.async { completion() }
         }
     }
     
