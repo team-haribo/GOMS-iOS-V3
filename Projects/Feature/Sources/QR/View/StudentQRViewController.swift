@@ -108,22 +108,17 @@ public class StudentQRViewController: BaseViewController, AVCaptureMetadataOutpu
             self?.isScanningEnabled = true
         }
 
-        if result == "comeback" {
-            let vc = QRResultViewController(resultType: .comeback)
-            self.navigationController?.pushViewController(vc, animated: true)
-        } else if result == "outing" {
-            let vc = QRResultViewController(resultType: .outing)
-            self.navigationController?.pushViewController(vc, animated: true)
-        } else if result == "blackList" {
-            let vc = QRResultViewController(resultType: .blacklist)
-            self.navigationController?.pushViewController(vc, animated: true)
-        } else if result == "uuidError" {
-            let vc = QRResultViewController(resultType: .qrError)
-            self.navigationController?.pushViewController(vc, animated: true)
-        } else if result == "timeRestricted" {
-            let vc = QRResultViewController(resultType: .timeRestricted)
-            self.navigationController?.pushViewController(vc, animated: true)
+        let resultType: QRResultType
+        switch result {
+        case "comeback": resultType = .comeback
+        case "outing": resultType = .outing
+        case "blackList": resultType = .blacklist
+        case "timeRestricted": resultType = .timeRestricted
+        default: resultType = .qrError // "uuidError", "fail" 등 실패는 모두 오류 화면으로
         }
+
+        let vc = QRResultViewController(resultType: resultType)
+        self.navigationController?.pushViewController(vc, animated: true)
     }
 
     public func setupCamera() {
@@ -205,9 +200,12 @@ extension StudentQRViewController {
         lastUsedUUID = uuidString
         viewModel.exp = expSec
 
-        viewModel.outing { result in
-            DispatchQueue.main.async {
+        viewModel.outing { [weak self] result in
+            guard let self = self else { return }
+            DispatchQueue.global(qos: .userInitiated).async {
                 self.captureSession.stopRunning()
+            }
+            DispatchQueue.main.async {
                 self.qrScanResult(result: result)
             }
         }

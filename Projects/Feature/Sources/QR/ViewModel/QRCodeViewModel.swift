@@ -45,36 +45,19 @@ private var isRequesting: Bool = false
                 let statusCode = result.statusCode
                 switch statusCode {
                 case 200:
-                    self.profileViewModel.loadProfileInfo { success, authority in
-                        if success {
-                            if let profileInfo = self.profileViewModel.profileInfo {
-                                if profileInfo.isOuting == true {
-                                    completion("outing")
-                                } else if profileInfo.isOuting == false {
-                                    completion("comeback")
-                                }
-                            } else {
-                                print("Profile info is nil")
-                            }
-                        } else {
+                    self.profileViewModel.loadProfileInfo { success, _ in
+                        guard success, let profileInfo = self.profileViewModel.profileInfo else {
                             print("Failed to load profile info")
+                            completion("fail")
+                            return
                         }
+                        completion(profileInfo.isOuting ? "outing" : "comeback")
                     }
                 case 409:
                   
                     self.comeback(completion: completion)
                 case 400:
-                    self.profileViewModel.loadProfileInfo { success, authority in
-                        if success {
-                            if let _ = self.profileViewModel.profileInfo {
-                                completion("blackList")
-                            } else {
-                                print("Profile info is nil")
-                            }
-                        } else {
-                            print("Failed to load profile info")
-                        }
-                    }
+                    completion("blackList")
                 case 401:
                     self.gomsRefreshToken.tokenReissuance() { _ in
                         completion("fail")
@@ -84,6 +67,7 @@ private var isRequesting: Bool = false
                     completion("fail")
                 default:
                     print(result)
+                    completion("fail")
                 }
             case .failure(let err):
                 print("Network Error:", err.localizedDescription)
