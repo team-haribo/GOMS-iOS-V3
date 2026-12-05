@@ -46,13 +46,24 @@ public final class MainViewModel: BaseViewModel {
         self.profileData = nil
     }
     
-    func getLateList(completion: @escaping () -> Void) {
+    func getLateList(isRetry: Bool = false, completion: @escaping () -> Void) {
         lateProvider.request(.lateRank(authorization: accessToken)) { response in
             switch response {
             case .success(let result):
-                let responseData = result.data
-                let statusCode = result.statusCode
-                do {
+                if result.statusCode == 401 && !isRetry {
+                    self.gomsRefreshToken.tokenReissuance() { [weak self] success in
+                        guard let self = self, success else {
+                            DispatchQueue.main.async { completion() }
+                            return
+                        }
+                        self.getLateList(isRetry: true, completion: completion)
+                    }
+                    return
+                }
+
+                if result.statusCode == 200 {
+                    let responseData = result.data
+                    do {
                     let responseModel = try JSONDecoder().decode(LatecomerModel.self, from: responseData)
                     self.lateList = responseModel.students
                     self.lateListDatas = self.lateList.map {
@@ -63,44 +74,35 @@ public final class MainViewModel: BaseViewModel {
                             department: $0.department
                         )
                     }
-                    DispatchQueue.main.async { completion() }
-                } catch(let err) {
-                    DispatchQueue.main.async { completion() }
-                }
-                switch statusCode {
-                case 200:
-                    break
-                case 401:
-                    self.gomsRefreshToken.tokenReissuance(){ [weak self] success in
-                        guard let self = self else { return }
-                        if success {
-                            self.getLateList(completion: completion)
-                        } else {
-                            DispatchQueue.main.async { completion() }
-                        }
+                    } catch {
+                        // Keep the previous list when the response cannot be decoded.
                     }
-                case 404:
-                    break
-                case 500:
-                    break
-                default:
-                    DispatchQueue.main.async { completion() }
                 }
-                if statusCode != 200 {
-                    DispatchQueue.main.async { completion() }
-                }
-            case .failure(let err):
-                DispatchQueue.main.async { completion() }
+            case .failure:
+                break
             }
+            DispatchQueue.main.async { completion() }
         }
     }
-    
-    func getOutingList(completion: @escaping () -> Void) {
+
+    func getOutingList(isRetry: Bool = false, completion: @escaping () -> Void) {
         outingProvider.request(.outingList(authorization: accessToken)) { response in
             switch response {
             case .success(let result):
-                let responseData = result.data
-                do {
+                if result.statusCode == 401 && !isRetry {
+                    self.gomsRefreshToken.tokenReissuance() { [weak self] success in
+                        guard let self = self, success else {
+                            DispatchQueue.main.async { completion() }
+                            return
+                        }
+                        self.getOutingList(isRetry: true, completion: completion)
+                    }
+                    return
+                }
+
+                if result.statusCode == 200 {
+                    let responseData = result.data
+                    do {
                     let responseModel = try JSONDecoder().decode(OutingListModel.self, from: responseData)
                     self.outingList = responseModel.students
                     self.outingListDatas = self.outingList.map {
@@ -113,39 +115,17 @@ public final class MainViewModel: BaseViewModel {
                             outingTime: $0.outingAt
                         )
                     }
-                    DispatchQueue.main.async { completion() }
-                } catch(let err) {
-                    DispatchQueue.main.async { completion() }
-                }
-                let statusCode = result.statusCode
-                switch statusCode {
-                case 200:
-                    break
-                case 401:
-                    self.gomsRefreshToken.tokenReissuance(){ [weak self] success in
-                        guard let self = self else { return }
-                        if success {
-                            self.getOutingList(completion: completion)
-                        } else {
-                            DispatchQueue.main.async { completion() }
-                        }
+                    } catch {
+                        // Keep the previous list when the response cannot be decoded.
                     }
-                case 404:
-                    break
-                case 500:
-                    break
-                default:
-                    DispatchQueue.main.async { completion() }
                 }
-                if statusCode != 200 {
-                    DispatchQueue.main.async { completion() }
-                }
-            case .failure(let err):
-                DispatchQueue.main.async { completion() }
+            case .failure:
+                break
             }
+            DispatchQueue.main.async { completion() }
         }
     }
-    
+
     func getProfile(completion: @escaping (String?) -> Void) {
         let group = DispatchGroup()
 
